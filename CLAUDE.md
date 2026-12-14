@@ -129,7 +129,7 @@ RecognitionConfig {
 }
 ```
 
-**Recovery exits on `cooldown_complete` after `cooldown_ms` (500ms), not `safety_valve_timeout`.** The `max_recovery_ms` safety valve is a dead constant in the current live path (recognizer.rs:440). Diagnostic logs showing `reason=safety_valve_timeout` are from the pre-2026-02-22 recognizer generation; current-code Recovery→Idle transitions are 100% `cooldown_complete`.
+**Recovery exits on `cooldown_complete` after `cooldown_ms` (500ms), not `safety_valve_timeout`.** The `max_recovery_ms` safety valve is a dead constant in the current live path (`RecognitionConfig::max_recovery_ms` is set but never read). Diagnostic logs showing `reason=safety_valve_timeout` are from the pre-2026-02-22 recognizer generation; current-code Recovery→Idle transitions are 100% `cooldown_complete`.
 
 For algorithm details, echo defense design, preprocessing pipeline, threshold calibration, and diagnostic log analysis, see the `dtw-gesture-recognition` skill.
 
@@ -152,17 +152,12 @@ For algorithm details, echo defense design, preprocessing pipeline, threshold ca
 - **Skip medoid selection with sDTW.** Medoid-only recognition (1 template per gesture) inflates distances vs. threshold calibration which uses all pairwise examples. With sDTW enabled, use ALL examples as templates (match benchmark behavior). The wavefront-banded sDTW is already O(N×B) per template, so the cost is acceptable.
 - **High-variance gestures get dominated in winner-take-all.** Gestures with high inter-example variance (e.g., Reach Up: threshold 102) produce higher raw distances than tight gestures (Cross Arms: threshold 22), even when the high-variance gesture is actually being performed. The tight gesture's lower absolute distance wins the competition. F1-optimized thresholds using negative examples are the right solution.
 
-## Current Status (v0.8.0)
-
-All core features implemented: DTW recognition with VAD-style state machine, **subsequence DTW (sDTW) with wavefront banding** for production recognition (93.3% benchmark accuracy), statistical threshold calibration (mu+sigma) with sDTW-calibrated variant, two-layer echo defense (0% echo rate in production), LB_Keogh + Sakoe-Chiba + early abandoning optimizations, onset trimming for sliding window, preprocessing pipeline (hip centering, scale normalization, velocity features), data augmentation, example quality assessment, joint weighting, consensus scoring, diagnostic logging, and research-ready vocabulary format (v1.2). Stop training button and individual example deletion. Standalone gesture viewer for visual inspection of recorded examples.
-
 ## Coding Guidelines
 
 ### Rust Conventions
 
 - Use `Result<T, E>` for fallible operations; avoid panics in library code
 - Prefer `thiserror` for custom error types
-- Use `tracing` for structured logging, not `println!`
 - Keep modules focused; one concept per file
 
 ### Tauri Patterns
